@@ -4,7 +4,7 @@
   "description": "画像を作成したり編集したりするMCP",
   "main": "dist/index.js",
   "bin": { "my-image-mcp": "dist/index.js" },
-  "files": ["dist"],
+  "files": ["dist", "README.md"],
   "engines": { "node": ">=22.18.0" },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

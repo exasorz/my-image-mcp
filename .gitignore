@@ -80,7 +80,12 @@ out
 
 # Nuxt.js build / generate output
 .nuxt
-dist
+dist/*
+!dist/config.js
+!dist/imageApi.js
+!dist/index.js
+!dist/operations.js
+!dist/uploader.js
 .output
 
 # NitroJS

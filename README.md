@@ -41,16 +41,14 @@ MCP 定義例:
 
 ### 方法2: GitHub から取得し、MCP 定義の `env` で設定
 
-GitHub リポジトリをソースとして登録し、依存関係をインストールします。実行時の機密値は `.env` に置かず、MCP 定義の `env` から環境変数として注入します。本番向けです。
-
-Node.js 22.18 以上の型ストリッピングで `src/index.ts` を直接実行するため、ビルドは不要です。`dist` はリポジトリにコミットしていません。
+GitHub から取得するパッケージにはビルド済みの JavaScript が必要です。このリポジトリでは `dist` の実行用ファイルをコミットし、CLI のエントリポイントとします。変更を GitHub に反映した後、`npx -y github:exasorz/my-image-mcp` で起動します。実行時の機密値は `.env` に置かず、MCP 定義の `env` から環境変数として注入します。本番向けです。
 
 ```json
 {
   "mcpServers": {
     "image-mcp": {
-      "command": "node",
-      "args": ["src/index.ts"],
+      "command": "npx",
+      "args": ["-y", "github:exasorz/my-image-mcp"],
       "env": {
         "IMAGE_API_BASE_URL": "https://api.example.com/v1",
         "IMAGE_API_KEY": "<secret-from-secret-store>",
@@ -65,7 +63,7 @@ Node.js 22.18 以上の型ストリッピングで `src/index.ts` を直接実�
 
 実際の API キーは JSON 設定ファイルに直接書かず、MCP クライアントのシークレット管理・環境変数参照機能を使ってください。プロセス環境に設定済みの値は `.env` の値より優先されます。`.env` を使用しない場合はファイルを配置せず、必須環境変数をすべて `env` で渡します。ソースの取得方法が異なる場合は、`command`、`args`、作業ディレクトリの指定を環境に合わせてください。
 
-実行環境の Node.js が 22.18 未満などで TypeScript を直接実行できない場合は、`npm run build` の後に `args` を `dist/index.js` に変更してください。`dist` は `.gitignore` の対象なので、ビルド成果物をコミットする必要はありません。
+ソースを変更した場合は `npm run build` を実行し、更新された `dist` 内の実行用 JavaScript もコミットしてください。Node.js は 22.18 以上が必要です。
 
 `.env` はサーバープロセスのカレントディレクトリから読み込みます。`IMAGE_MCP_ENV_FILE` で別の env ファイルのパスを指定することもできます。すでに設定された環境変数が優先されます。キーは Git に登録しないでください。
 
