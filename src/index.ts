@@ -13,7 +13,7 @@ const optionalPromptOptions = {
   quality: z.string().min(1).optional(),
   background: z.string().min(1).optional(),
   output_format: z.string().min(1).optional(),
-  n: z.number().int().min(1).max(4).optional(),
+  n: z.number().int().min(1).max(4).optional().describe('生成する画像の枚数。指定する場合は1〜4の整数。0は指定できません。通常は省略するか1を指定してください。省略時は画像API側の既定値が使われます。'),
 };
 
 type ImageToolResult = { content: Array<{ type: 'text'; text: string }>; isError?: boolean };

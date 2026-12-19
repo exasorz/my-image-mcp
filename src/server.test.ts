@@ -44,8 +44,16 @@ test('stdio MCP tools generate, edit, transform, inspect and upload images', asy
   const client = new Client({ name: 'test', version: '1.0.0' });
   try {
     await client.connect(transport);
-    const names = (await client.listTools()).tools.map(tool => tool.name).sort();
+    const tools = (await client.listTools()).tools;
+    const names = tools.map(tool => tool.name).sort();
     assert.deepEqual(names, ['edit_image', 'generate_image', 'get_image_info', 'transform_image']);
+    for (const name of ['generate_image', 'edit_image']) {
+      const tool = tools.find(item => item.name === name)!;
+      const n = tool.inputSchema.properties?.n as { description?: string; minimum?: number; maximum?: number };
+      assert.match(n.description ?? '', /0は指定できません/);
+      assert.equal(n.minimum, 1);
+      assert.equal(n.maximum, 4);
+    }
     const run = async (name: string, args: Record<string, unknown>) => {
       const result = await client.callTool({ name, arguments: args });
       assert.notEqual(result.isError, true, JSON.stringify(result));
