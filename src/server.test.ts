@@ -46,7 +46,7 @@ test('stdio MCP tools generate, edit, transform, inspect and upload images', asy
     await client.connect(transport);
     const tools = (await client.listTools()).tools;
     const names = tools.map(tool => tool.name).sort();
-    assert.deepEqual(names, ['edit_image', 'generate_image', 'get_image_info', 'transform_image']);
+    assert.deepEqual(names, ['edit_image', 'generate_image', 'get_image_info', 'guide_image_prompt', 'transform_image']);
     for (const name of ['generate_image', 'edit_image']) {
       const tool = tools.find(item => item.name === name)!;
       const n = tool.inputSchema.properties?.n as { description?: string; minimum?: number; maximum?: number };
@@ -71,6 +71,20 @@ test('stdio MCP tools generate, edit, transform, inspect and upload images', asy
     assert.equal(metadata.width, 2);
     const info = await run('get_image_info', { image: 'input.png' });
     assert.equal(info.width, 4);
+    const guideStep1 = await run('guide_image_prompt', { user_request: '赤い猫', subject: '赤い猫' });
+    assert.equal(guideStep1.status, 'needs_clarification');
+    assert.equal(guideStep1.missing.length, 6);
+    const guideStep2 = await run('guide_image_prompt', {
+      subject: '赤い猫',
+      action_pose: '座っている',
+      background: '白い部屋',
+      style: 'アニメ調',
+      composition: '全身',
+      lighting_color: '柔らかい自然光',
+      size: '1024x1024',
+    });
+    assert.equal(guideStep2.status, 'ready_for_approval');
+    assert.equal(guideStep2.complete, true);
     const rejected = await client.callTool({ name: 'get_image_info', arguments: { image: 'https://evil.test/show/other.png' } });
     assert.equal(rejected.isError, true);
   } finally {

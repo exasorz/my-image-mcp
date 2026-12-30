@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { loadConfig, type Config } from './config.ts';
 import { editImage, generateImage, type ImageApiConfig } from './imageApi.ts';
 import { getImageInfo, operationsSchema, outputSchema, transformImage } from './operations.ts';
+import { guideImagePrompt, guideImagePromptInputShape } from './promptGuide.ts';
 import { Uploader } from './uploader.ts';
 
 const optionalPromptOptions = {
@@ -35,7 +36,7 @@ export function createServer({ uploader, imageApi }: ServerDependencies): McpSer
 
   server.registerTool('generate_image', {
     title: 'Generate image',
-    description: 'OpenAI互換画像 API で画像を生成し、アップローダーに保存して URL を返します。',
+    description: 'OpenAI互換画像 API で画像を生成し、アップローダーに保存して URL を返します。prompt は英語で指定することを推奨します。あいまいな指示からプロンプトを詳細化する場合は guide_image_prompt を使用してください。',
     inputSchema: { prompt: z.string().min(1).max(32_000), ...optionalPromptOptions },
   }, async ({ prompt, ...options }) => {
     try {
@@ -86,6 +87,16 @@ export function createServer({ uploader, imageApi }: ServerDependencies): McpSer
     try {
       const original = await uploader.download(image);
       return textResult(await getImageInfo(original.data));
+    } catch (error) { return toolError(error); }
+  });
+
+  server.registerTool('guide_image_prompt', {
+    title: 'Prompt creation guide',
+    description: 'あいまいな画像作成指示を詳細化するためのプロンプト作成ガイドです。主題・行動/状態・背景/場所・画風/スタイル・構図/アングル・照明/色調・サイズ感の7観点の不足を確認し、不明点がなくなるまで繰り返し呼び出します。おまかせ指定の推測、ユーザー承認の取得、英語翻訳しての画像生成をガイドします。',
+    inputSchema: guideImagePromptInputShape,
+  }, async input => {
+    try {
+      return textResult(guideImagePrompt(input));
     } catch (error) { return toolError(error); }
   });
 
