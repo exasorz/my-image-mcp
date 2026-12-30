@@ -47,15 +47,18 @@ export const PROMPT_ASPECTS = [
 
 export type PromptAspectKey = (typeof PROMPT_ASPECTS)[number]['key'];
 
+const NO_AUTO_OMAKASE_NOTE = 'ユーザーが未指定の場合は必ず省略してください。AIが勝手に「おまかせ」を設定してはなりません（ユーザーが「おまかせ」と明示的に回答した場合のみ設定可）。';
+
 export const guideImagePromptInputShape = {
   user_request: z.string().min(1).max(32_000).optional().describe('ユーザーからの元の画像作成指示や追加の要望。'),
-  subject: z.string().max(1000).optional().describe('主題（Subject）: 何を描くか（例：黒猫、未来の都市、若い女性）。おまかせの場合は「おまかせ」を指定。'),
-  action_pose: z.string().max(1000).optional().describe('行動・状態（Action/Pose）: 何をしているか、どんな表情か（例：本を読んでいる、笑顔で走っている）。おまかせの場合は「おまかせ」を指定。'),
-  background: z.string().max(1000).optional().describe('背景・場所（Background）: どこにいるか（例：雨の日のカフェ、夕暮れの砂浜）。おまかせの場合は「おまかせ」を指定。'),
-  style: z.string().max(1000).optional().describe('画風・スタイル（Style）: どんなタッチか（例：アニメ調、油絵、実写写真風、3DCG）。おまかせの場合は「おまかせ」を指定。'),
-  composition: z.string().max(1000).optional().describe('構図・アングル（Composition）: カメラの位置や距離（例：アップ、全身、俯瞰、ローアングル）。おまかせの場合は「おまかせ」を指定。'),
-  lighting_color: z.string().max(1000).optional().describe('照明・色調（Lighting/Color）: 光の当たり方や雰囲気（例：逆光、ネオンライト、パステルカラー）。おまかせの場合は「おまかせ」を指定。'),
-  size: z.string().max(200).optional().describe('サイズ感（Size）: 縦横のサイズ（例：1920x1080、FHD）。おまかせの場合は「おまかせ」を指定。'),
+  subject: z.string().max(1000).optional().describe(`主題（Subject）: 何を描くか（例：黒猫、未来の都市、若い女性）。${NO_AUTO_OMAKASE_NOTE}`),
+  action_pose: z.string().max(1000).optional().describe(`行動・状態（Action/Pose）: 何をしているか、どんな表情か（例：本を読んでいる、笑顔で走っている）。${NO_AUTO_OMAKASE_NOTE}`),
+  background: z.string().max(1000).optional().describe(`背景・場所（Background）: どこにいるか（例：雨の日のカフェ、夕暮れの砂浜）。${NO_AUTO_OMAKASE_NOTE}`),
+  style: z.string().max(1000).optional().describe(`画風・スタイル（Style）: どんなタッチか（例：アニメ調、油絵、実写写真風、3DCG）。${NO_AUTO_OMAKASE_NOTE}`),
+  composition: z.string().max(1000).optional().describe(`構図・アングル（Composition）: カメラの位置や距離（例：アップ、全身、俯瞰、ローアングル）。${NO_AUTO_OMAKASE_NOTE}`),
+  lighting_color: z.string().max(1000).optional().describe(`照明・色調（Lighting/Color）: 光の当たり方や雰囲気（例：逆光、ネオンライト、パステルカラー）。${NO_AUTO_OMAKASE_NOTE}`),
+  size: z.string().max(200).optional().describe(`サイズ感（Size）: 縦横のサイズ（例：1920x1080、FHD）。${NO_AUTO_OMAKASE_NOTE}`),
+  user_confirmed_omakase: z.boolean().optional().describe('ユーザーが会話の中で「おまかせ」と明示的に回答した場合のみ true を指定してください。AIの判断で true にしてはいけません。'),
   approved: z.boolean().optional().describe('最終的なプロンプトについてユーザーから承認を得た場合は true。'),
 };
 
@@ -96,6 +99,7 @@ export function guideImagePrompt(rawInput: unknown): GuideImagePromptResult {
   const filled: Partial<Record<PromptAspectKey, string>> = {};
   const omakase: Array<{ key: PromptAspectKey; label: string }> = [];
   const missing: MissingAspect[] = [];
+  let rejectedAutoOmakase = false;
 
   for (const aspect of PROMPT_ASPECTS) {
     const raw = input[aspect.key];
@@ -108,7 +112,17 @@ export function guideImagePrompt(rawInput: unknown): GuideImagePromptResult {
         examples: aspect.examples,
       });
     } else if (isOmakaseValue(trimmed)) {
-      omakase.push({ key: aspect.key, label: aspect.label });
+      if (input.user_confirmed_omakase === true) {
+        omakase.push({ key: aspect.key, label: aspect.label });
+      } else {
+        rejectedAutoOmakase = true;
+        missing.push({
+          key: aspect.key,
+          label: aspect.label,
+          description: aspect.description,
+          examples: aspect.examples,
+        });
+      }
     } else {
       filled[aspect.key] = trimmed;
     }
@@ -125,9 +139,12 @@ export function guideImagePrompt(rawInput: unknown): GuideImagePromptResult {
       omakase,
       missing,
       instructions: [
-        '不足している観点（missing）についてユーザーに確認してください。',
-        'AIで文脈から想像できる観点については、具体的な候補をユーザーに提案してください。',
-        'ユーザーが「おまかせ」と回答した観点には、値として "おまかせ" を設定してください。',
+        ...(rejectedAutoOmakase
+          ? ['「おまかせ」はユーザーが明示的に指定した場合のみ使用できます。AIが勝手に「おまかせ」を設定せず、以下の不足項目としてユーザーに確認してください。']
+          : []),
+        '不足している観点（missing）についてユーザーに問い合わせてください。',
+        'AIで想像できる項目については、「『おまかせ』でいいですか？」と尋ねたり、「『XXXX』と『YYYYY』のどちらがいいですか？」のように具体的な選択肢を提案してください。',
+        'ユーザーが実際に「おまかせ」と回答した観点にのみ "おまかせ" を設定し、user_confirmed_omakase: true を付けて本ツールを呼び出してください。',
         'ユーザーから回答を得たら、不明点がなくなるまで本ツール（guide_image_prompt）を繰り返し呼び出してください。',
       ],
     };
@@ -143,7 +160,7 @@ export function guideImagePrompt(rawInput: unknown): GuideImagePromptResult {
       omakase,
       missing: [],
       instructions: [
-        `「おまかせ」と指定された観点（${labels}）について、全体の内容から適した内容をAI側で推測して設定してください。`,
+        `ユーザーから「おまかせ」と指定された観点（${labels}）について、全体の内容から適した内容をAI側で推測して設定してください。`,
         '推測した値を各パラメータに設定して再度 guide_image_prompt を呼び出し、最終プロンプトを確定してください。',
       ],
     };

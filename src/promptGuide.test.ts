@@ -30,11 +30,28 @@ test('treats whitespace-only values as missing', () => {
   assert.equal(result.missing.length, PROMPT_ASPECTS.length);
 });
 
-test('detects omakase values and requests AI resolution when no fields are missing', () => {
+test('detects omakase values only when user_confirmed_omakase is true, and rejects auto-filled omakase', () => {
   assert.equal(isOmakaseValue('おまかせ'), true);
   assert.equal(isOmakaseValue(' お任せ '), true);
   assert.equal(isOmakaseValue('omakase'), true);
   assert.equal(isOmakaseValue('黒猫'), false);
+
+  const unconfirmed = guideImagePrompt({
+    user_request: '猫の画像を作成したい。',
+    subject: '猫',
+    action_pose: 'おまかせ',
+    background: 'おまかせ',
+    style: 'おまかせ',
+    composition: 'おまかせ',
+    lighting_color: 'おまかせ',
+    size: 'おまかせ',
+  });
+
+  assert.equal(unconfirmed.status, 'needs_clarification');
+  assert.equal(unconfirmed.complete, false);
+  assert.equal(unconfirmed.missing.length, 6);
+  assert.equal(unconfirmed.omakase.length, 0);
+  assert.ok(unconfirmed.instructions.some(line => line.includes('勝手に「おまかせ」を設定せず')));
 
   const result = guideImagePrompt({
     subject: '黒猫',
@@ -44,6 +61,7 @@ test('detects omakase values and requests AI resolution when no fields are missi
     composition: 'お任せ',
     lighting_color: '暖色系の間接照明',
     size: '1920x1080',
+    user_confirmed_omakase: true,
   });
 
   assert.equal(result.status, 'resolve_omakase');

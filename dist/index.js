@@ -92,7 +92,7 @@ export function createServer({ uploader, imageApi }) {
     });
     server.registerTool('guide_image_prompt', {
         title: 'Prompt creation guide',
-        description: 'あいまいな画像作成指示を詳細化するためのプロンプト作成ガイドです。主題・行動/状態・背景/場所・画風/スタイル・構図/アングル・照明/色調・サイズ感の7観点の不足を確認し、不明点がなくなるまで繰り返し呼び出します。おまかせ指定の推測、ユーザー承認の取得、英語翻訳しての画像生成をガイドします。',
+        description: 'あいまいな画像作成指示を詳細化するためのプロンプト作成ガイドです。ユーザーが明示した項目のみを設定し、未指定項目は省略して呼び出してください（AIが勝手に「おまかせ」を設定してはいけません）。不足項目はユーザーへ「おまかせでいいですか？」「XXXXとYYYYYのどちらがいいですか？」のように提案・確認し、不明点がなくなるまで繰り返し呼び出します。',
         inputSchema: guideImagePromptInputShape,
     }, async (input) => {
         try {
