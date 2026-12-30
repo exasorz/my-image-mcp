@@ -72,15 +72,29 @@ GitHub から取得するパッケージにはビルド済みの JavaScript が�
 | `IMAGE_API_BASE_URL` | OpenAI 互換 API のベース URL（例: `https://api.openai.com/v1`） |
 | `IMAGE_API_KEY` | 画像 API のキー |
 | `IMAGE_MODEL` | 使用するモデル |
-| `UPLOAD_BASE_URL` | 非公開アップローダーのベース URL |
-| `UPLOAD_API_KEY` | アップローダーの Bearer キー |
-| `UPLOAD_PATH` / `SHOW_PATH` | アップロード・参照パス。既定は `/upload` / `/show` |
+| `UPLOADER_TYPE` | アップローダー種別。`proprietary`（既定・独自アップローダー）または `immich` |
+| `UPLOAD_BASE_URL` | `proprietary` 利用時の非公開アップローダーのベース URL |
+| `UPLOAD_API_KEY` | `proprietary` 利用時のアップローダーの Bearer キー |
+| `UPLOAD_PATH` / `SHOW_PATH` | `proprietary` 利用時のアップロード・参照パス。既定は `/upload` / `/show` |
+| `IMMICH_URL` | `immich` 利用時の Immich サーバー URL（例: `https://immich.example.com`） |
+| `IMMICH_API_KEY` | `immich` 利用時の Immich API キー（`x-api-key`） |
+| `IMMICH_ALBUM_ID` | `immich` 利用時の自動追加先アルバム UUID（任意。省略時はライブラリ全体のみに保存） |
 | `IMAGE_API_TIMEOUT_MS` / `UPLOAD_TIMEOUT_MS` | タイムアウト。既定は 180000 / 60000 ミリ秒 |
 | `MAX_DOWNLOAD_BYTES` | 画像サイズ上限。既定 26214400 バイト |
 | `IMAGE_API_RESPONSE_FORMAT` | 必要な互換 API にのみ指定する `response_format`。既定では送信しません |
 | `IMAGE_MCP_ENV_FILE` | 読み込む env ファイルのパス。既定はカレントディレクトリの `.env` |
 
 画像 API は `/images/generations`、`/images/edits` と `data[].b64_json` をサポートしている必要があります。URL のみを返す API は未対応です。モデルやプロバイダーによって利用可能なパラメーターは異なります。
+
+### Immich をアップローダーとして利用する場合
+
+`UPLOADER_TYPE=immich` を指定すると、生成・編集・加工した画像を Immich にアップロードし、`{IMMICH_URL}/photos/{assetId}` の URL を返します。
+
+- **アップロード先**: `POST /api/assets` により、API キー所有者の **ライブラリ全体（タイムライン）** に保存されます。`IMMICH_ALBUM_ID` にアルバムの UUID を指定した場合は、ライブラリへの保存後に該当アルバムへも自動追加されます（`PUT /api/albums/{albumId}/assets`）。
+- **Immich API キーに必要な権限（Permissions）**:
+  - `asset.upload`: 画像のアップロードに必須
+  - `asset.download`: `edit_image` / `transform_image` / `get_image_info` でアップロード済み画像を取得するために必須
+  - `albumAsset.create`: `IMMICH_ALBUM_ID` を指定してアルバムへ自動追加する場合に必須
 
 ## VS Code から利用
 

@@ -6,7 +6,7 @@ import { loadConfig } from './config.js';
 import { editImage, generateImage } from './imageApi.js';
 import { getImageInfo, operationsSchema, outputSchema, transformImage } from './operations.js';
 import { guideImagePrompt, guideImagePromptInputShape } from './promptGuide.js';
-import { Uploader } from './uploader.js';
+import { ImmichUploader, Uploader } from './uploader.js';
 const optionalPromptOptions = {
     model: z.string().min(1).optional(),
     size: z.string().min(1).optional(),
@@ -106,7 +106,7 @@ export function createServer({ uploader, imageApi }) {
 }
 export function dependencies(config) {
     return {
-        uploader: new Uploader(config),
+        uploader: config.uploaderType === 'immich' ? new ImmichUploader(config) : new Uploader(config),
         imageApi: {
             baseUrl: config.imageApiBaseUrl,
             apiKey: config.imageApiKey,

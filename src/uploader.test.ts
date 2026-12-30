@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
-import { Uploader } from './uploader.ts';
+import { ImmichUploader, Uploader } from './uploader.ts';
 
 const config = { uploadBaseUrl: 'https://img.example.test', uploadApiKey: 'secret', uploadPath: '/upload', showPath: '/show', uploadTimeoutMs: 5000, maxDownloadBytes: 10000 };
 const png = await sharp({ create: { width: 2, height: 3, channels: 3, background: 'red' } }).png().toBuffer();
@@ -42,4 +42,76 @@ test('rejects redirects, non-images and oversized streamed responses', async () 
 test('downloads valid image data', async () => {
   const u = new Uploader(config, async () => new Response(png, { headers: { 'content-type': 'image/png' } }));
   assert.deepEqual((await u.download('image.png')).data, png);
+});
+
+const immichConfig = {
+  immichUrl: 'https://immich.example.test',
+  immichApiKey: 'immich-secret',
+  uploadTimeoutMs: 5000,
+  maxDownloadBytes: 10000,
+};
+const assetUuid = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+const albumUuid = '11111111-2222-4333-8444-555555555555';
+
+test('ImmichUploader accepts only configured Immich URLs or UUIDs', () => {
+  const u = new ImmichUploader(immichConfig);
+  assert.equal(u.assetId(assetUuid), assetUuid);
+  assert.equal(u.assetId(`https://immich.example.test/photos/${assetUuid}`), assetUuid);
+  assert.equal(u.assetId(`https://immich.example.test/api/assets/${assetUuid}/original`), assetUuid);
+  assert.equal(u.showUrl(assetUuid), `https://immich.example.test/photos/${assetUuid}`);
+  for (const value of [
+    `https://evil.test/photos/${assetUuid}`,
+    `https://immich.example.test.evil/photos/${assetUuid}`,
+    `https://immich.example.test/photos/${assetUuid}?x=1`,
+    'not-a-uuid',
+    `../${assetUuid}`,
+  ]) {
+    assert.throws(() => u.assetId(value));
+  }
+});
+
+test('ImmichUploader uploads asset and adds it to album when immichAlbumId is configured', async () => {
+  const calls: Array<{ url: string; method: string }> = [];
+  const u = new ImmichUploader({ ...immichConfig, immichAlbumId: albumUuid }, async (input, init) => {
+    const url = String(input);
+    const method = init?.method ?? 'GET';
+    calls.push({ url, method });
+    assert.equal((init?.headers as Record<string, string>)['x-api-key'], 'immich-secret');
+    if (url.endsWith('/api/assets')) {
+      const form = init?.body as FormData;
+      const file = form.get('assetData') as File;
+      assert.equal(file.name, 'image.png');
+      assert.equal(file.type, 'image/png');
+      assert.ok(String(form.get('deviceAssetId')).startsWith('my-image-mcp-'));
+      assert.equal(form.get('deviceId'), 'my-image-mcp');
+      assert.ok(form.get('fileCreatedAt'));
+      assert.ok(form.get('fileModifiedAt'));
+      return Response.json({ id: assetUuid, status: 'created' }, { status: 201 });
+    }
+    if (url.endsWith(`/api/albums/${albumUuid}/assets`)) {
+      assert.equal(method, 'PUT');
+      assert.deepEqual(JSON.parse(String(init?.body)), { ids: [assetUuid] });
+      return Response.json([{ id: assetUuid, success: true }]);
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  });
+
+  const url = await u.upload(png);
+  assert.equal(url, `https://immich.example.test/photos/${assetUuid}`);
+  assert.deepEqual(calls, [
+    { url: 'https://immich.example.test/api/assets', method: 'POST' },
+    { url: `https://immich.example.test/api/albums/${albumUuid}/assets`, method: 'PUT' },
+  ]);
+});
+
+test('ImmichUploader downloads original asset with x-api-key header', async () => {
+  const u = new ImmichUploader(immichConfig, async (input, init) => {
+    assert.equal(input, `https://immich.example.test/api/assets/${assetUuid}/original`);
+    assert.equal((init?.headers as Record<string, string>)['x-api-key'], 'immich-secret');
+    return new Response(png, { headers: { 'content-type': 'image/png' } });
+  });
+  const result = await u.download(`https://immich.example.test/photos/${assetUuid}`);
+  assert.deepEqual(result.data, png);
+  assert.equal(result.filename, `${assetUuid}.png`);
+  assert.equal(result.contentType, 'image/png');
 });

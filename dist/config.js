@@ -1,4 +1,5 @@
 import { loadEnvFile } from 'node:process';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function required(env, key) {
     const value = env[key]?.trim();
     if (!value)
@@ -18,6 +19,9 @@ function url(value, name) {
     }
     return parsed.toString().replace(/\/$/, '');
 }
+function immichBaseUrl(value) {
+    return url(value, 'IMMICH_URL').replace(/\/api$/, '');
+}
 function endpointPath(value) {
     if (!/^\/(?:[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*)$/.test(value)) {
         throw new Error('パスには / で区切った英数字、ハイフン、アンダースコアのみを使用してください');
@@ -32,19 +36,50 @@ function positiveInt(value, fallback, name) {
     }
     return Number(value);
 }
+function uploaderType(value) {
+    const normalized = value?.trim().toLowerCase();
+    if (!normalized || normalized === 'proprietary')
+        return 'proprietary';
+    if (normalized === 'immich')
+        return 'immich';
+    throw new Error('UPLOADER_TYPE は proprietary または immich を指定してください');
+}
+function optionalUuid(value, name) {
+    const trimmed = value?.trim();
+    if (!trimmed)
+        return undefined;
+    if (!UUID_PATTERN.test(trimmed)) {
+        throw new Error(`${name} は有効な UUID である必要があります`);
+    }
+    return trimmed;
+}
 export function readConfig(env = process.env) {
-    return {
+    const base = {
         imageApiBaseUrl: url(required(env, 'IMAGE_API_BASE_URL'), 'IMAGE_API_BASE_URL'),
         imageApiKey: required(env, 'IMAGE_API_KEY'),
         imageModel: required(env, 'IMAGE_MODEL'),
-        uploadBaseUrl: url(required(env, 'UPLOAD_BASE_URL'), 'UPLOAD_BASE_URL'),
-        uploadApiKey: required(env, 'UPLOAD_API_KEY'),
-        uploadPath: endpointPath(env.UPLOAD_PATH || '/upload'),
-        showPath: endpointPath(env.SHOW_PATH || '/show'),
         imageApiTimeoutMs: positiveInt(env.IMAGE_API_TIMEOUT_MS, 180000, 'IMAGE_API_TIMEOUT_MS'),
         uploadTimeoutMs: positiveInt(env.UPLOAD_TIMEOUT_MS, 60000, 'UPLOAD_TIMEOUT_MS'),
         maxDownloadBytes: positiveInt(env.MAX_DOWNLOAD_BYTES, 26214400, 'MAX_DOWNLOAD_BYTES'),
         imageApiResponseFormat: env.IMAGE_API_RESPONSE_FORMAT || undefined,
+    };
+    const type = uploaderType(env.UPLOADER_TYPE);
+    if (type === 'immich') {
+        return {
+            ...base,
+            uploaderType: 'immich',
+            immichUrl: immichBaseUrl(required(env, 'IMMICH_URL')),
+            immichApiKey: required(env, 'IMMICH_API_KEY'),
+            immichAlbumId: optionalUuid(env.IMMICH_ALBUM_ID, 'IMMICH_ALBUM_ID'),
+        };
+    }
+    return {
+        ...base,
+        uploaderType: 'proprietary',
+        uploadBaseUrl: url(required(env, 'UPLOAD_BASE_URL'), 'UPLOAD_BASE_URL'),
+        uploadApiKey: required(env, 'UPLOAD_API_KEY'),
+        uploadPath: endpointPath(env.UPLOAD_PATH || '/upload'),
+        showPath: endpointPath(env.SHOW_PATH || '/show'),
     };
 }
 export function loadConfig(options = {}) {

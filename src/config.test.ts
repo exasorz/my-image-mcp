@@ -9,8 +9,32 @@ const env = { IMAGE_API_BASE_URL: 'https://api.example.test/v1', IMAGE_API_KEY: 
 
 test('applies defaults and normalizes base URLs', () => {
   const config = readConfig({ ...env, UPLOAD_BASE_URL: 'https://img.example.test/' });
+  assert.equal(config.uploaderType, 'proprietary');
+  if (config.uploaderType !== 'proprietary') throw new Error('unexpected uploaderType');
   assert.equal(config.uploadBaseUrl, 'https://img.example.test');
   assert.equal(config.maxDownloadBytes, 26214400);
+});
+
+test('supports immich uploader configuration and optional album ID', () => {
+  const albumId = '11111111-2222-3333-4444-555555555555';
+  const config = readConfig({
+    IMAGE_API_BASE_URL: 'https://api.example.test/v1',
+    IMAGE_API_KEY: 'secret',
+    IMAGE_MODEL: 'model',
+    UPLOADER_TYPE: 'immich',
+    IMMICH_URL: 'https://immich.example.test/api/',
+    IMMICH_API_KEY: 'immich-secret',
+    IMMICH_ALBUM_ID: albumId,
+  });
+  assert.equal(config.uploaderType, 'immich');
+  if (config.uploaderType !== 'immich') throw new Error('unexpected uploaderType');
+  assert.equal(config.immichUrl, 'https://immich.example.test');
+  assert.equal(config.immichApiKey, 'immich-secret');
+  assert.equal(config.immichAlbumId, albumId);
+
+  assert.throws(() => readConfig({ IMAGE_API_BASE_URL: 'https://api.example.test/v1', IMAGE_API_KEY: 'secret', IMAGE_MODEL: 'model', UPLOADER_TYPE: 'immich' }));
+  assert.throws(() => readConfig({ IMAGE_API_BASE_URL: 'https://api.example.test/v1', IMAGE_API_KEY: 'secret', IMAGE_MODEL: 'model', UPLOADER_TYPE: 'immich', IMMICH_URL: 'https://immich.example.test', IMMICH_API_KEY: 'k', IMMICH_ALBUM_ID: 'not-a-uuid' }));
+  assert.throws(() => readConfig({ ...env, UPLOADER_TYPE: 's3' }));
 });
 
 test('rejects missing credentials, invalid URLs and invalid limits', () => {

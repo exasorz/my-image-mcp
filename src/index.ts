@@ -6,7 +6,7 @@ import { loadConfig, type Config } from './config.ts';
 import { editImage, generateImage, type ImageApiConfig } from './imageApi.ts';
 import { getImageInfo, operationsSchema, outputSchema, transformImage } from './operations.ts';
 import { guideImagePrompt, guideImagePromptInputShape } from './promptGuide.ts';
-import { Uploader } from './uploader.ts';
+import { ImmichUploader, Uploader, type ImageUploader } from './uploader.ts';
 
 const optionalPromptOptions = {
   model: z.string().min(1).optional(),
@@ -27,7 +27,7 @@ function textResult(value: unknown): ImageToolResult {
 }
 
 export interface ServerDependencies {
-  uploader: Uploader;
+  uploader: ImageUploader;
   imageApi: ImageApiConfig;
 }
 
@@ -105,7 +105,7 @@ export function createServer({ uploader, imageApi }: ServerDependencies): McpSer
 
 export function dependencies(config: Config): ServerDependencies {
   return {
-    uploader: new Uploader(config),
+    uploader: config.uploaderType === 'immich' ? new ImmichUploader(config) : new Uploader(config),
     imageApi: {
       baseUrl: config.imageApiBaseUrl,
       apiKey: config.imageApiKey,
