@@ -85,6 +85,7 @@ dist/*
 !dist/imageApi.js
 !dist/index.js
 !dist/operations.js
+!dist/promptGuide.js
 !dist/uploader.js
 .output
 
