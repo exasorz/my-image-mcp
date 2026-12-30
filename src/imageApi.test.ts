@@ -25,13 +25,13 @@ test('generation sends options and decodes every base64 image', async () => {
     assert.equal(init.redirect, 'manual');
     assert.deepEqual(init.headers, { Authorization: 'Bearer secret-key', 'Content-Type': 'application/json' });
     assert.deepEqual(JSON.parse(init.body as string), {
-      model: 'other', prompt: 'draw', size: '1024x1024', quality: 'high', background: 'transparent',
+      model: 'default-model', prompt: 'draw', size: '1024x1024', quality: 'high', background: 'transparent',
       output_format: 'png', n: 2, response_format: 'b64_json',
     });
     return json({ data: [{ b64_json: 'aGk=' }, { b64_json: 'AAEC' }] });
   });
   const result = await generateImage({ ...config, responseFormat: 'b64_json', fetch }, {
-    prompt: 'draw', model: 'other', size: '1024x1024', quality: 'high', background: 'transparent', output_format: 'png', n: 2,
+    prompt: 'draw', size: '1024x1024', quality: 'high', background: 'transparent', output_format: 'png', n: 2,
   });
   assert.deepEqual(result, [Buffer.from('hi'), Buffer.from([0, 1, 2])]);
 });
@@ -84,7 +84,7 @@ test('edit without mask omits mask', async () => {
 
 test('rejects invalid input before sending', () => {
   const fetch = mockFetch(() => { throw new Error('unexpected request'); });
-  for (const options of [{ prompt: '' }, { prompt: 'a', n: 0 }, { prompt: 'a', n: 5 }, { prompt: 'a', n: 1.5 }, { prompt: 'a', model: '' }]) {
+  for (const options of [{ prompt: '' }, { prompt: 'a', n: 0 }, { prompt: 'a', n: 5 }, { prompt: 'a', n: 1.5 }]) {
     assert.throws(() => generateImage({ ...config, fetch }, options));
   }
   assert.throws(() => generateImage({ ...config, baseUrl: 'file:///foo', fetch }, { prompt: 'a' }));

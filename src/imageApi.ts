@@ -9,7 +9,6 @@ export interface ImageApiConfig {
 
 export interface ImageGenerationOptions {
   prompt: string;
-  model?: string;
   size?: string;
   quality?: string;
   background?: string;
@@ -56,7 +55,7 @@ function endpoint(config: ImageApiConfig, action: 'generations' | 'edits'): stri
 function requestFields(config: ImageApiConfig, options: ImageGenerationOptions): RequestFields {
   if (!options || !nonEmpty(options.prompt)) throw new Error('Prompt must be a non-empty string');
   const fields: RequestFields = { model: config.model, prompt: options.prompt };
-  for (const key of ['model', 'size', 'quality', 'background', 'output_format'] as const) {
+  for (const key of ['size', 'quality', 'background', 'output_format'] as const) {
     const value = options[key];
     if (value !== undefined) {
       if (!nonEmpty(value)) throw new Error(`Invalid image option: ${key}`);

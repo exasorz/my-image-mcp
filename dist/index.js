@@ -8,7 +8,6 @@ import { getImageInfo, operationsSchema, outputSchema, transformImage } from './
 import { guideImagePrompt, guideImagePromptInputShape } from './promptGuide.js';
 import { ImmichUploader, Uploader } from './uploader.js';
 const optionalPromptOptions = {
-    model: z.string().min(1).optional(),
     size: z.string().min(1).optional(),
     quality: z.string().min(1).optional(),
     background: z.string().min(1).optional(),

@@ -24,7 +24,7 @@ function requestFields(config, options) {
     if (!options || !nonEmpty(options.prompt))
         throw new Error('Prompt must be a non-empty string');
     const fields = { model: config.model, prompt: options.prompt };
-    for (const key of ['model', 'size', 'quality', 'background', 'output_format']) {
+    for (const key of ['size', 'quality', 'background', 'output_format']) {
         const value = options[key];
         if (value !== undefined) {
             if (!nonEmpty(value))
